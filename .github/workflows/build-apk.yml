@@ -1,0 +1,56 @@
+name: Build PivotGrid Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Dependencies
+        run: npm install
+
+      - name: Build Web Bundle
+        run: npm run build
+
+      - name: Initialize Capacitor Android Project
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          node scripts/configure-android.mjs
+          npx cap sync android
+
+      - name: Compile Debug APK (Directly Installable)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Rename APK Artifact
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk PivotGrid-Android.apk
+
+      - name: Upload PivotGrid APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PivotGrid-Android-APK
+          path: PivotGrid-Android.apk
+          retention-days: 30
